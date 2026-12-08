@@ -6,6 +6,16 @@
 
     rust-overlay.url = "github:oxalica/rust-overlay";
     crane.url = "github:ipetkov/crane";
+
+    # The Scarlet toolchain and its Cargo builder, for `scarlet-aarch64`.
+    scarlet-rust-nix.url = "github:petitstrawberry/scarlet-rust-nix/4fc8f51c28700bcdf99d3e6a9df8efe7345ccef7";
+  };
+
+  nixConfig = {
+    extra-substituters = [ "https://scarlet-rust-toolchain.cachix.org" ];
+    extra-trusted-public-keys = [
+      "scarlet-rust-toolchain.cachix.org-1:p+coBExi0nNTIvWF/oM9H9/1/GhwFtqGZ2Vs+4pYl6o="
+    ];
   };
 
   outputs =
@@ -119,6 +129,25 @@
             binary = "blitz";
           };
           packages.default = self'.packages.browser;
+
+          # The Scarlet browser (`apps/scarlet-browser`), for Scarlet images
+          # to compose: bin/blitz. Built with the toolchain's own package
+          # set, so its cached builds are reused.
+          packages.scarlet-aarch64 = inputs.scarlet-rust-nix.lib.buildRustPackage {
+            pkgs = inputs.scarlet-rust-nix.inputs.nixpkgs.legacyPackages.${system};
+            src = fullSrc;
+            name = "blitz-scarlet-aarch64";
+            target = "aarch64-unknown-scarlet";
+            cargoHash = "sha256-ThQahsnBtMACIt1OrYVBqQGgEziy1UhTOMMtMHm70h4=";
+            package = "blitz-scarlet-browser";
+            bins = [ "blitz" ];
+            # `stylo` generates code with Python at build time.
+            nativeBuildInputs = [ pkgs.python3 ];
+            postInstall = ''
+              install -Dm644 ${fullSrc}/LICENSE-MIT $out/share/licenses/blitz/LICENSE-MIT
+              install -Dm644 ${fullSrc}/LICENSE-APACHE $out/share/licenses/blitz/LICENSE-APACHE
+            '';
+          };
 
           devShells.default = pkgs.mkShell {
             name = "blitz-dev";
